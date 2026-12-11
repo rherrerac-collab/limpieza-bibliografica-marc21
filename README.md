@@ -1,27 +1,62 @@
-# Backend de limpieza y normalización bibliográfica
+# Sistema de gestión de reglas de limpieza y normalización bibliográfica MARC21
 
 Ricardo Herrera Calero · Ingeniería de Software III · Sesiones 6 y 11.
 
 Este avance administra reglas del proyecto de limpieza de registros MARC21 trabajado con Python, PyMARC, MarcEdit y OpenRefine. La entidad `regla` indica el campo/subcampo, la operación propuesta y si está activa. El CRUD funciona; aún no ejecuta limpieza sobre archivos, importa MARC, reconcilia autoridades, convierte a BIBFRAME ni se conecta a FOLIO.
 
-## Instalación y ejecución
+## Instalación y ejecución (Windows / PowerShell)
 
-Instalar Node.js 22 o superior con npm. Extraer el ZIP y abrir una terminal dentro de `backend-limpieza`, donde está package.json:
+Requisitos: Git, Node.js 22 o superior con npm y Python 3. Si se clona el repositorio privado, se requiere acceso autorizado.
 
-```sh
-npm install
-npm run dev
+```powershell
+git clone https://github.com/rherrerac-collab/limpieza-bibliografica-marc21.git
+cd limpieza-bibliografica-marc21
 ```
 
-`.env` viene configurado con PORT=3000 y DB_FILE=./data/app.db. Si falta, copiar `.env.example` a `.env` (en CMD: `copy .env.example .env`). URL: http://127.0.0.1:3000. Sin nodemon: `npm start`. Detener con Ctrl+C. Si el puerto está ocupado, cambiar PORT y las URLs de prueba. Si npm necesita compilar sqlite3, instalar las herramientas de compilación indicadas por npm para su sistema operativo.
+Si se dispone del proyecto descomprimido, abrir directamente `backend-limpieza` (la carpeta que contiene `package.json`). Desde la raíz, en la **primera terminal**:
 
-SQLite se inicia antes del servidor. La migración `src/db/schema.sql` crea la tabla y marca la versión 1. La base incluida conserva los datos del avance anterior y los reinicios conservan los datos. No se necesita un servidor SQL independiente.
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm.cmd install
+npm.cmd start
+```
+
+El archivo `.env.example` define PORT=3000 y DB_FILE=./data/app.db. La base SQLite local se inicializa al arrancar el backend mediante `src/db/schema.sql`. No se necesita un servidor SQL independiente. El repositorio no incluye `.env`, `node_modules` ni `data/app.db`; la base nueva estará vacía. Los datos locales se conservan entre reinicios.
+
+Backend: http://127.0.0.1:3000/api/reglas. Mantener esta terminal abierta. En otros sistemas se pueden usar `npm install` y `npm start`.
 
 ## Actividad 11: frontend integrado
 
-Desde la raíz, ejecutar `npm install` y `npm start` en la primera terminal. Mantenerla abierta. En una segunda terminal ejecutar `cd frontend-marc21` y `python -m http.server 5500 --bind 127.0.0.1` (en Windows también `py -m http.server 5500 --bind 127.0.0.1`). Abrir http://127.0.0.1:5500. Backend: http://127.0.0.1:3000/api/reglas. CORS permite los orígenes locales 127.0.0.1:5500 y localhost:5500. No abrir index.html directamente como archivo local.
+Abrir una **segunda terminal** desde la raíz del proyecto y ejecutar:
 
-La interfaz usa Fetch con GET, POST, PUT y DELETE. Valida campos, catálogo y búsqueda literal; presenta mensajes HTTP y confirma eliminaciones. Crear una regla de prueba con nombre único, etiqueta 245, subcampo a, operación recortar_espacios y descripción. Editar, recargar el navegador para verificar persistencia y eliminar solo la regla de prueba. Consultar el endpoint GET antes y después. Para comprobar SQLite directamente, abrir data/app.db con un visor SQLite o ejecutar desde la raíz `python -c "import sqlite3; print(sqlite3.connect('data/app.db').execute('SELECT id,nombre,activa FROM reglas').fetchall())"`. Ejecutar `npm test` con el backend detenido para probar la API usando una base temporal. Las evidencias originales corresponden al avance anterior; las nuevas capturas deben obtenerse al ejecutar la actividad 11. La base incluida se conserva del archivo RAR entregado y contiene un registro existente.
+```powershell
+cd frontend-marc21
+python -m http.server 5500 --bind 127.0.0.1
+```
+
+Si Python se invoca mediante `py`, usar `py -m http.server 5500 --bind 127.0.0.1`. Abrir http://127.0.0.1:5500 en el navegador. Mantener ambas terminales abiertas. No abrir `index.html` directamente como archivo local. Para detener cada servidor, usar Ctrl+C en su terminal.
+
+El middleware CORS permite los orígenes locales `http://127.0.0.1:5500` y `http://localhost:5500`. Si se cambian los puertos, ajustar también la configuración de CORS y la URL de la API en el frontend cuando corresponda.
+
+La interfaz usa Fetch y peticiones asíncronas GET, POST, PUT y DELETE. Valida campos, catálogo y búsqueda literal; presenta mensajes HTTP y confirma eliminaciones.
+
+### Demostración funcional
+
+1. Consultar el listado de reglas.
+2. Crear una regla de prueba con nombre único, etiqueta 650, subcampo a, operación `compactar_espacios` y descripción. Comprobar el nuevo registro.
+3. Editar el nombre o estado de la misma regla y guardar. Comprobar HTTP 200.
+4. Intentar enviar un formulario vacío y una regla con nombre duplicado. El formulario bloquea campos obligatorios y el backend rechaza duplicados con HTTP 400.
+5. Eliminar únicamente la regla de prueba. Comprobar HTTP 204 y el listado actualizado.
+6. Detener y reiniciar el backend sin detener el frontend. Recargar la interfaz y verificar que las reglas restantes persisten y que la eliminada no reaparece.
+7. Consultar `/api/reglas/999999` para comprobar la respuesta ante un registro inexistente, si ese ID no está registrado.
+
+Para consultar SQLite directamente, desde la raíz:
+
+```powershell
+python -c "import sqlite3; print(sqlite3.connect('data/app.db').execute('SELECT id,nombre,activa FROM reglas').fetchall())"
+```
+
+Las pruebas manuales de integración del 10 de diciembre de 2026 mostraron creación, consulta, actualización HTTP 200, eliminación HTTP 204, rechazo de duplicados HTTP 400, validación de campos vacíos, mensaje de registro inexistente, manejo de desconexión y recuperación de las reglas tras reiniciar el backend. Las capturas se conservan localmente como evidencia.
 
 ## Arquitectura por capas
 
@@ -34,7 +69,7 @@ La interfaz usa Fetch con GET, POST, PUT y DELETE. Valida campos, catálogo y b�
 - `src/db/schema.sql`: tabla y restricciones.
 - `data/app.db`: base persistente local.
 - `tests/api.test.js`: prueba HTTP con SQLite temporal.
-- `evidencias/`: resultados de ejecución.
+- `evidencias/`: resultados de ejecución conservados localmente, no incluidos en el repositorio inicial.
 - `ejemplos/`: cuerpos JSON para las solicitudes.
 
 Dependencias: rutas → controladores → servicios → repositorios → SQLite. Los controladores no contienen SQL y los repositorios no responden HTTP.
@@ -98,11 +133,13 @@ Repetir POST sin eliminar la regla genera 400 por duplicado. En Postman seleccio
 
 ## Pruebas y evidencia
 
-```sh
-npm test
+```powershell
+npm.cmd test
 ```
 
-Se verifican 21 escenarios HTTP con puerto libre y base temporal; no se modifica data/app.db. Incluyen CRUD, datos incorrectos, duplicados, JSON mal formado, no inserción de solicitudes inválidas y persistencia tras cerrar/reabrir la conexión y el servidor.
+La suite contempla 21 escenarios HTTP con puerto libre y base temporal; no se modifica data/app.db. Incluyen CRUD, datos incorrectos, duplicados, JSON mal formado, no inserción de solicitudes inválidas y persistencia tras cerrar/reabrir la conexión y el servidor.
+
+Archivos de evidencia del avance anterior, conservados localmente:
 
 - evidencias/resultados.json: solicitudes, respuestas y códigos comprobados.
 - evidencias/pruebas.txt: salida de npm test.
@@ -110,4 +147,4 @@ Se verifican 21 escenarios HTTP con puerto libre y base temporal; no se modifica
 
 ## Próximo avance
 
-Integrar Python/PyMARC mediante una interfaz definida, conservar originales, generar propuestas, aprobar casos ambiguos y exportar MRK/MRC con bitácoras. Incorporar usuarios y autorización antes de compartir el servicio. Este prototipo es local, sin frontend ni autenticación; no es un despliegue de producción. No ejecuta código ni expresiones regulares enviados por los clientes.
+Integrar Python/PyMARC mediante una interfaz definida, conservar originales, generar propuestas, aprobar casos ambiguos y exportar MRK/MRC con bitácoras. Incorporar usuarios y autorización antes de compartir el servicio. Este prototipo integra frontend y backend locales, pero todavía no cuenta con autenticación; no es un despliegue de producción. No ejecuta código ni expresiones regulares enviados por los clientes.

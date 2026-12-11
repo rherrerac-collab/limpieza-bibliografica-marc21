@@ -1,0 +1,8 @@
+{
+  "nombre": "Quitar espacios externos del título",
+  "etiqueta": "245",
+  "subcampo": "a",
+  "operacion": "recortar_espacios",
+  "descripcion": "Propuesta de recorte de espacios al inicio y final de 245$a.",
+  "activa": false
+}
